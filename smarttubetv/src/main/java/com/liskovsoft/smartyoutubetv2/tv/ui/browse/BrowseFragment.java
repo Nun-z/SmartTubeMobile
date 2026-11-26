@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -15,6 +16,7 @@ import androidx.fragment.app.FragmentTransaction;
 import androidx.leanback.app.BrowseSupportFragment;
 import androidx.leanback.app.HeadersSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
+import androidx.leanback.widget.BrowseFrameLayout;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.PageRow;
@@ -38,6 +40,7 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.IconHeaderItemPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.dialog.ErrorDialogFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.headers.ExtendedHeadersSupportFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.browse.NavigateTitleView;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -131,6 +134,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
                     if (getHeadersSupportFragment().getSelectedPosition() != newPosition) {
                         // touch screen support
                         getHeadersSupportFragment().setSelectedPosition(newPosition);
+                        // Open the section from a single tap (dpad never clicks an unselected header)
+                        startHeadersTransitionSafe(false);
                     } else {
                         // update section when clicked or pressed
                         mBrowsePresenter.onSectionFocused((int) headerId);
@@ -148,6 +153,34 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         );
 
         setOnSearchClickedListener(view -> SearchPresenter.instance(getContext()).startSearch(null));
+
+        if (getTitleView() instanceof NavigateTitleView) {
+            ((NavigateTitleView) getTitleView()).setOnMenuClickedListener(view -> startHeadersTransitionSafe(!isShowingHeaders()));
+        }
+
+        // Touch: close the sidebar on a tap outside of it
+        View browseFrame = getView() != null ? getView().findViewById(R.id.browse_frame) : null;
+        if (browseFrame instanceof BrowseFrameLayout) {
+            ((BrowseFrameLayout) browseFrame).setOnInterceptTouchListener((view, event) -> {
+                if (event.getAction() != MotionEvent.ACTION_DOWN || !isShowingHeaders() || isInHeadersTransition()) {
+                    return false;
+                }
+
+                View headers = getHeadersSupportFragment().getView();
+                if (headers == null) {
+                    return false;
+                }
+
+                int[] location = new int[2];
+                headers.getLocationOnScreen(location);
+                if (event.getRawX() <= location[0] + headers.getWidth()) {
+                    return false;
+                }
+
+                startHeadersTransitionSafe(false);
+                return true;
+            });
+        }
     }
 
     private void setupFragmentFactory() {

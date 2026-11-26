@@ -17,6 +17,7 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -71,6 +72,7 @@ public class BrowseFrameLayout extends FrameLayout {
     private OnFocusSearchListener mListener;
     private OnChildFocusListener mOnChildFocusListener;
     private OnKeyListener mOnDispatchKeyListener;
+    private OnTouchListener mOnInterceptTouchListener;
 
     /**
      * Sets a {@link OnFocusSearchListener}.
@@ -150,5 +152,21 @@ public class BrowseFrameLayout extends FrameLayout {
      */
     public void setOnDispatchKeyListener(OnKeyListener listener) {
         this.mOnDispatchKeyListener = listener;
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (mOnInterceptTouchListener != null && mOnInterceptTouchListener.onTouch(this, ev)) {
+            return true;
+        }
+        return super.onInterceptTouchEvent(ev);
+    }
+
+    /**
+     * MOD: Sets the {@link android.view.View.OnTouchListener} that may steal touch events from the children
+     * (e.g. close the sidebar on outside tap). Return true from the listener to intercept the gesture.
+     */
+    public void setOnInterceptTouchListener(OnTouchListener listener) {
+        mOnInterceptTouchListener = listener;
     }
 }

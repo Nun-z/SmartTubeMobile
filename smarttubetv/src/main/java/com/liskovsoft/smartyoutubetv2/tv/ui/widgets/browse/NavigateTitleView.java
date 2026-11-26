@@ -19,6 +19,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
+import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
@@ -52,6 +53,8 @@ import static androidx.leanback.widget.TitleViewAdapter.SEARCH_VIEW_VISIBLE;
  * https://stackoverflow.com/questions/40802470/add-button-to-browsefragment
  */
 public class NavigateTitleView extends TitleView implements OnDataChange, AccountChangeListener {
+    private SearchOrbView mMenuView;
+    private OnClickListener mOnMenuClickListener;
     private LongClickSearchOrbView mAccountView;
     private SearchOrbView mLanguageView;
     private SearchOrbView mExitPip;
@@ -65,6 +68,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private int mFlags = FULL_VIEW_VISIBLE;
     private int mIconWidth;
     private int mIconHeight;
+    private boolean mIsMenuViewEnabled;
     private boolean mIsSearchOrbEnabled;
     private boolean mIsAccountViewEnabled;
     private boolean mIsLanguageViewEnabled;
@@ -148,6 +152,10 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mBrandingVisibility = (flags & BRANDING_VIEW_VISIBLE) == BRANDING_VIEW_VISIBLE
                 ? View.VISIBLE : View.INVISIBLE;
 
+        if (mIsMenuViewEnabled) {
+            mMenuView.setVisibility(mSearchVisibility);
+        }
+
         if (mIsSearchOrbEnabled) {
             mSearchOrbView.setVisibility(View.GONE);
         }
@@ -192,6 +200,13 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private void setupButtons() {
         MainUIData mainUIData = MainUIData.instance(getContext());
 
+        mMenuView = findViewById(R.id.menu_orb);
+        mMenuView.setOnOrbClickedListener(v -> {
+            if (mOnMenuClickListener != null) {
+                mOnMenuClickListener.onClick(v);
+            }
+        });
+
         mSearchOrbView = findViewById(R.id.title_orb);
 
         mAccountView = findViewById(R.id.account_orb);
@@ -226,11 +241,14 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private void updateButtonsVisibility() {
         MainUIData mainUIData = MainUIData.instance(getContext());
 
+        // Touch devices have no dpad to reach the sidebar
+        mIsMenuViewEnabled = mOnMenuClickListener != null && Helpers.isTouchSupported(getContext()) && !Helpers.isAndroidTV(getContext());
         mIsSearchOrbEnabled = !mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_SEARCH);
         mIsAccountViewEnabled = mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_BROWSE_ACCOUNTS);
         mIsLanguageViewEnabled = mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_CHANGE_LANGUAGE);
         mIsGlobalClockEnabled = GeneralData.instance(getContext()).isGlobalClockEnabled();
 
+        mMenuView.setVisibility(mIsMenuViewEnabled ? View.VISIBLE : View.GONE);
         mSearchOrbView.setVisibility(mIsSearchOrbEnabled ? View.VISIBLE : View.GONE);
         mAccountView.setVisibility(mIsAccountViewEnabled ? View.VISIBLE : View.GONE);
         mLanguageView.setVisibility(mIsLanguageViewEnabled ? View.VISIBLE : View.GONE);
@@ -257,6 +275,44 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
         if (hasWindowFocus) { // pip window closed, dialog closed
             applyPipParameters();
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+
+        hideClockOnOverlap();
+    }
+
+    /**
+     * Narrow screens (e.g. phone in portrait): the buttons on the left may overlap the clock on the right
+     */
+    private void hideClockOnOverlap() {
+        if (!mInitDone || !mIsGlobalClockEnabled || mMenuView == null) {
+            return;
+        }
+
+        View buttons = (View) mMenuView.getParent();
+        View clock = (View) mGlobalClock.getParent();
+        View clockGroup = (View) clock.getParent();
+        // Clock's left edge in the coordinates of the buttons' parent (both groups are direct children of this view)
+        boolean overlaps = buttons.getRight() > clockGroup.getLeft() + clock.getLeft();
+        float alpha = overlaps ? 0 : 1;
+
+        if (clock.getAlpha() != alpha) {
+            clock.setAlpha(alpha);
+        }
+    }
+
+    /**
+     * Menu button is shown on touch devices only when the listener is set
+     */
+    public void setOnMenuClickedListener(OnClickListener listener) {
+        mOnMenuClickListener = listener;
+
+        if (mInitDone) {
+            onDataChange();
         }
     }
 

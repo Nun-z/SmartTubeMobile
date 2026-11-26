@@ -27,6 +27,19 @@
                   android:layout_height="wrap_content"
                   android:orientation="horizontal"
                   android:layout_gravity="center_vertical|start">
+        <!-- Touch devices: toggles the sections sidebar -->
+        <androidx.leanback.widget.SearchOrbView
+            android:id="@+id/menu_orb"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:transitionGroup="true"
+            android:layout_marginEnd="@dimen/search_bar_right_items_margin"
+            app:searchOrbIcon="@drawable/browse_title_menu"
+            app:searchOrbColor="@color/orb_color"
+            app:searchOrbBrightColor="@color/orb_bright_color"
+            app:searchOrbIconColor="@color/orb_icon_color"
+            android:visibility="gone" />
+
         <androidx.leanback.widget.SearchOrbView
             android:id="@+id/title_orb"
             android:layout_height="wrap_content"
