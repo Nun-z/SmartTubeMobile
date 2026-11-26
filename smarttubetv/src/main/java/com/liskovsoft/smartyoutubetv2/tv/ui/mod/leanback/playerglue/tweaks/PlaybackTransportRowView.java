@@ -24,6 +24,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
 import androidx.annotation.RestrictTo;
 import androidx.leanback.R;
 
@@ -121,5 +122,75 @@ public class PlaybackTransportRowView extends LinearLayout {
     @Override
     public boolean hasOverlappingRendering() {
         return false;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+
+        // MOD: narrow screens (e.g. phone in portrait): move the info above the buttons instead of overlapping them
+        stackInfoIfNeeded(R.id.controls_dock, com.liskovsoft.smartyoutubetv2.tv.R.id.additional_info);
+        stackInfoIfNeeded(R.id.secondary_controls_dock, com.liskovsoft.smartyoutubetv2.tv.R.id.time_info);
+    }
+
+    /**
+     * Stacking only changes vertical positions, so the horizontal positions checked here stay the same.
+     */
+    private void stackInfoIfNeeded(int dockId, int infoId) {
+        ViewGroup dock = findViewById(dockId);
+        View info = findViewById(infoId);
+
+        if (dock == null || info == null || dock.getChildCount() == 0 || info.getVisibility() != View.VISIBLE) {
+            return;
+        }
+
+        // Full width of the buttons (the dock may be narrower when scrollable)
+        int buttonsEnd = dock.getLeft() + dock.getChildAt(0).getWidth();
+        // The info view spans the whole row (its children are aligned to the end). Use its visible content instead.
+        int contentStart = getContentStart(info);
+        boolean stack = contentStart != Integer.MAX_VALUE && buttonsEnd > info.getLeft() + contentStart;
+
+        RelativeLayout.LayoutParams dockParams = (RelativeLayout.LayoutParams) dock.getLayoutParams();
+        RelativeLayout.LayoutParams infoParams = (RelativeLayout.LayoutParams) info.getLayoutParams();
+        boolean isStacked = dockParams.getRules()[RelativeLayout.BELOW] == infoId;
+
+        if (stack == isStacked) {
+            return;
+        }
+
+        if (stack) {
+            dockParams.addRule(RelativeLayout.BELOW, infoId);
+            infoParams.addRule(RelativeLayout.CENTER_VERTICAL, 0);
+        } else {
+            dockParams.addRule(RelativeLayout.BELOW, 0);
+            infoParams.addRule(RelativeLayout.CENTER_VERTICAL);
+        }
+
+        // Re-measure the row with the new rules (can't request layout during the layout pass)
+        dock.post(dock::requestLayout);
+    }
+
+    /**
+     * Leftmost edge of the visible leaf views, relative to the given view
+     */
+    private static int getContentStart(View view) {
+        if (!(view instanceof ViewGroup)) {
+            return view.getWidth() > 0 ? 0 : Integer.MAX_VALUE;
+        }
+
+        ViewGroup group = (ViewGroup) view;
+        int start = Integer.MAX_VALUE;
+
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() == View.VISIBLE) {
+                int childStart = getContentStart(child);
+                if (childStart != Integer.MAX_VALUE) {
+                    start = Math.min(start, child.getLeft() + childStart);
+                }
+            }
+        }
+
+        return start;
     }
 }
